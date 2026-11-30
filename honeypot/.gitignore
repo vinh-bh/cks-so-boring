@@ -1,0 +1,7 @@
+# Log thô tải từ VM: chứa IP thật (của bạn và của kẻ tấn công). Không commit.
+reports/raw/
+
+# Bản dump log Cowrie, mẫu malware
+*.log.gz
+cowrie-*.log
+downloads/

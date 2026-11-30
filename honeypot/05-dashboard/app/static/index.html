@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSH Trap · live</title>
+<meta name="description" content="Live telemetry from an internet-facing SSH honeypot: who attacks, with which passwords, and what bots do after they get in.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b1117'/%3E%3Cpath d='M3 5l3 3-3 3' stroke='%23ff4d6a' stroke-width='1.8' fill='none'/%3E%3Cpath d='M8 11h5' stroke='%2337e6a0' stroke-width='1.8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">&gt;_</span>
+    <div>
+      <h1>SSH TRAP</h1>
+      <p class="tag">live telemetry from an internet-facing SSH honeypot</p>
+    </div>
+  </div>
+  <div class="status">
+    <span class="chip" id="target-chip">server · --</span>
+    <span class="chip" id="live"><i></i><b id="live-txt">connecting</b></span>
+    <span class="chip mono" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<section class="boot mono" aria-label="sensor status">
+  <span>&gt; sensor <b class="ok">cowrie ssh :22</b></span>
+  <span>&gt; fake shell <b class="ok">emulated · executes nothing</b></span>
+  <span>&gt; container <b class="ok">seccomp + apparmor + egress allowlist</b></span>
+  <span>&gt; stream <b id="boot-stream" class="warn">[connecting]</b></span>
+</section>
+
+<nav class="bar">
+  <div class="tabs" id="range-tabs" role="group" aria-label="time range">
+    <button data-range="24h" aria-pressed="true">24h</button>
+    <button data-range="7d" aria-pressed="false">7 days</button>
+    <button data-range="30d" aria-pressed="false">30 days</button>
+  </div>
+  <span class="mono dim" id="last-hit">last hit –</span>
+</nav>
+
+<div id="banner" class="banner" hidden></div>
+
+<section class="kpis">
+  <div class="kpi"><span class="k">Hostile events · <em class="rl">24h</em></span><b id="k-hostile">–</b><small id="k-hostile-sub">–</small></div>
+  <div class="kpi"><span class="k">Rate · last minute</span><b id="k-rate">–</b><small id="k-rate5">–</small><canvas id="spark" width="160" height="34" aria-hidden="true"></canvas></div>
+  <div class="kpi"><span class="k">Attacker IPs · <em class="rl">24h</em></span><b id="k-ips">–</b><small id="k-ips-sub">–</small></div>
+  <div class="kpi"><span class="k">Countries · <em class="rl">24h</em></span><b id="k-cc">–</b><small id="k-asn">–</small></div>
+  <div class="kpi"><span class="k">SSH sessions · <em class="rl">24h</em></span><b id="k-sess">–</b><small id="k-probe">–</small></div>
+  <div class="kpi hot"><span class="k">Fake-shell logins · <em class="rl">24h</em></span><b id="k-shell">–</b><small id="k-cmds">–</small></div>
+</section>
+
+<section class="grid g-map">
+  <div class="card map-card">
+    <div class="ch"><h2>Global attack map</h2><span class="legend"><i class="d r"></i>auth <i class="d a"></i>probe <i class="d g"></i>shell <i class="d c"></i>server</span></div>
+    <div id="map" class="map" role="img" aria-label="World map of attack sources"></div>
+  </div>
+  <div class="card feed-card">
+    <div class="ch"><h2>Live tail</h2><span class="mono dim">$ tail -F cowrie.json</span></div>
+    <div id="feed" class="feed mono" aria-live="off"><div class="empty">waiting for the first event…</div></div>
+  </div>
+</section>
+
+<section class="grid g-2">
+  <div class="card">
+    <div class="ch"><h2>Activity</h2><span class="mono dim" id="line-meta">per hour</span></div>
+    <div id="c-line" class="chart"></div>
+  </div>
+  <div class="card">
+    <div class="ch"><h2>When they come</h2><span class="mono dim">hour × weekday · 7 days · UTC</span></div>
+    <div id="c-heat" class="chart"></div>
+  </div>
+</section>
+
+<h3 class="sec">Credentials</h3>
+<section class="grid g-4">
+  <div class="card"><div class="ch"><h2>Usernames tried</h2><span class="mono dim rl">24h</span></div><ol id="l-user" class="rank"></ol></div>
+  <div class="card"><div class="ch"><h2>Passwords tried</h2><span class="mono dim rl">24h</span></div><ol id="l-pass" class="rank"></ol></div>
+  <div class="card"><div class="ch"><h2>Top combos</h2><span class="mono dim">user : pass</span></div><ol id="l-combo" class="rank"></ol></div>
+  <div class="card">
+    <div class="ch"><h2>Password length</h2><span class="mono dim">chars</span></div>
+    <div id="c-pwlen" class="chart sm"></div>
+    <dl class="mini"><dt>distinct passwords</dt><dd id="pw-distinct">–</dd><dt>distinct usernames</dt><dd id="user-distinct">–</dd><dt>all-time distinct</dt><dd id="pw-all">–</dd></dl>
+  </div>
+</section>
+
+<h3 class="sec">Inside the fake shell <span class="dim">· what bots do after "logging in"</span></h3>
+<section class="grid g-shell">
+  <div class="card term-card">
+    <div class="ch"><h2>Bot session log</h2><span class="mono dim">last 160 commands · full text</span></div>
+    <div id="shellterm" class="term mono"><div class="empty">no bot has reached the fake shell yet</div></div>
+  </div>
+  <div class="stack">
+    <div class="card"><div class="ch"><h2>Top commands</h2><span class="mono dim rl">24h</span></div><ol id="l-cmd" class="rank"></ol></div>
+    <div class="card"><div class="ch"><h2>Credentials that "worked"</h2><span class="mono dim">fake shell</span></div><ol id="l-work" class="rank"></ol></div>
+    <div class="card"><div class="ch"><h2>Payloads</h2><span class="mono dim">defanged · do not visit</span></div><ol id="l-mal" class="rank"></ol></div>
+  </div>
+</section>
+
+<h3 class="sec">Who is attacking</h3>
+<section class="grid g-4">
+  <div class="card"><div class="ch"><h2>Countries</h2><span class="mono dim">sessions</span></div><ol id="l-cc" class="rank"></ol></div>
+  <div class="card"><div class="ch"><h2>Networks (ASN)</h2><span class="mono dim">sessions</span></div><ol id="l-asn" class="rank"></ol></div>
+  <div class="card"><div class="ch"><h2>Top attacker IPs</h2><span class="mono dim">sessions</span></div><ol id="l-ip" class="rank"></ol></div>
+  <div class="card"><div class="ch"><h2>SSH clients &amp; HASSH</h2><span class="mono dim">tooling</span></div><ol id="l-kit" class="rank"></ol></div>
+</section>
+
+<section class="grid g-2">
+  <div class="card"><div class="ch"><h2>Records</h2><span class="mono dim">all time</span></div><dl id="records" class="records"></dl></div>
+  <div class="card about">
+    <div class="ch"><h2>About</h2></div>
+    <p>Port 22 of this server runs <a href="https://github.com/cowrie/cowrie" rel="noopener">Cowrie</a>, a medium-interaction SSH honeypot. Every login attempt, command and download below is real traffic from the internet, shown as-is (IPs included). Nothing typed into the fake shell is executed.</p>
+    <p>The honeypot runs in a locked-down container (non-root, read-only, no capabilities, custom seccomp + AppArmor, egress allowlist). This page reads its log read-only from a separate container with no network access of its own.</p>
+    <p class="dim">IP geolocation by <a href="https://db-ip.com" rel="noopener">DB-IP</a> (CC BY 4.0). Times are in your local time zone unless noted.</p>
+  </div>
+</section>
+
+<footer class="foot mono dim">ssh-trap · <span id="foot-since">–</span></footer>
+
+<script src="/vendor/echarts.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

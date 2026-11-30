@@ -1,0 +1,95 @@
+# Dashboard công khai cho Cowrie, mở ra Internet qua Cloudflare Tunnel. Chạy trên chính VM honeypot.
+# Triển khai: sudo bash deploy-dashboard.sh   (thư mục chạy thật: /opt/dashboard)
+#
+#   Internet ──HTTPS──▶ Cloudflare ◀──(kết nối RA, QUIC/7844)── cloudflared ──▶ dashboard:8080
+#                                                                 dash-ext       dash-int (internal: KHÔNG egress)
+# Không publish cổng nào trên host. Dashboard chỉ đọc log Cowrie (subpath log/cowrie, read-only).
+
+name: dashboard
+
+services:
+  dashboard:
+    build: .
+    image: local/ssh-trap-dashboard:1
+    container_name: dashboard
+    restart: unless-stopped
+    environment:
+      EXCLUDE_IPS: "172.30.99.1"              # IP gateway: test của chính mình (workload.sh) đi qua đây
+      TARGET: "-33.87,151.21,AU,Sydney"       # điểm "server" trên bản đồ (vùng AWS ap-southeast-2)
+      SHELL_PROMPT: "root@ip-172-31-9-37:~#"  # trùng persona của Cowrie
+    volumes:
+      - type: volume
+        source: cowrie-var
+        target: /logs
+        read_only: true
+        volume:
+          subpath: log/cowrie                 # chỉ thư mục log, không thấy downloads/ (malware) hay host key
+      - dash-data:/data
+      - /opt/dashboard/geoip:/geoip:ro
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    networks: [dash-int]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+
+  # Quick tunnel (không cần tài khoản): URL ngẫu nhiên *.trycloudflare.com, đổi mỗi lần container khởi động lại.
+  tunnel-quick:
+    profiles: [quick]
+    image: cloudflare/cloudflared@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344   # 2026.11.0
+    container_name: tunnel
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "--url", "http://dashboard:8080"]
+    depends_on: [dashboard]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    networks: [dash-int, dash-ext]
+    dns: [1.1.1.1, 9.9.9.9]
+
+  # Named tunnel (tên miền cố định): tạo tunnel trong Cloudflare Zero Trust → Networks → Tunnels,
+  # public hostname → http://dashboard:8080, rồi ghi token vào /opt/dashboard/tunnel.env:  TUNNEL_TOKEN=eyJ...
+  tunnel:
+    profiles: [named]
+    image: cloudflare/cloudflared@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344   # 2026.11.0
+    container_name: tunnel
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    env_file: [{path: /opt/dashboard/tunnel.env, required: false}]
+    depends_on: [dashboard]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    networks: [dash-int, dash-ext]
+    dns: [1.1.1.1, 9.9.9.9]
+
+networks:
+  dash-int:
+    internal: true                    # không route ra ngoài: dashboard KHÔNG có egress
+    driver_opts:
+      com.docker.network.bridge.name: br-dash-int
+    ipam: {config: [{subnet: 172.30.98.0/28}]}
+  dash-ext:
+    driver_opts:
+      com.docker.network.bridge.name: br-dash-ext   # cowrie-egress.sh lọc egress của bridge này
+      com.docker.network.bridge.enable_icc: "false"
+    ipam: {config: [{subnet: 172.30.97.0/28}]}
+
+volumes:
+  cowrie-var:
+    external: true
+    name: cowrie_cowrie-var
+  dash-data:

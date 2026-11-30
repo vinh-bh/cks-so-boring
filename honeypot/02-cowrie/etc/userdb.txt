@@ -1,0 +1,18 @@
+# Cowrie userdb: user:x:password  (! = reject, * = any password, /regex/ supported)
+# NOTE: Cowrie reads this file as ASCII -> no Vietnamese diacritics here (see notes/T2.3).
+#
+# Default Cowrie is "root:x:*": root logs in with ANY password. Bots detect honeypots by
+# trying a RANDOM password; a real server never accepts it. Here only a few weak passwords
+# from common wordlists are accepted, like a real badly-configured server.
+# Trade-off: fewer successful sessions, but the attacker believes the ones that get in.
+
+root:x:!root
+root:x:!123456
+root:x:!/honeypot/i
+root:x:P@ssw0rd
+root:x:Passw0rd!
+root:x:admin123
+root:x:qwerty123
+root:x:1qaz2wsx
+ubuntu:x:ubuntu
+ubuntu:x:ubuntu123

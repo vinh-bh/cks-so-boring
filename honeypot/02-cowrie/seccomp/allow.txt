@@ -1,0 +1,109 @@
+# Allowlist syscall cho Cowrie (T2.3). Sinh profile: python3 make-profile.py allow.txt ERRNO > cowrie.json
+# clone/clone3/socket KHÔNG nằm ở đây: make-profile.py có rule riêng kèm lọc tham số.
+
+# --- Cách A: strace -f -c trên Cowrie đang chạy (runtime: mạng, file, epoll, thread) ---
+accept4
+bind
+brk
+close
+connect
+epoll_ctl
+epoll_wait
+fstat
+futex
+getcwd
+getitimer
+getpid
+getrandom
+getsockname
+getsockopt
+ioctl
+lseek
+mmap
+munmap
+newfstatat
+openat
+read
+recvfrom
+rename
+rt_sigaction
+sendto
+setitimer
+setsockopt
+shutdown
+unlink
+write
+
+# --- Cách B: chỉ thấy khi chạy container với SCMP_ACT_LOG (khởi động, runc trước execve, restart) ---
+access
+arch_prctl
+chdir
+chmod
+epoll_create1
+execve    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+exit
+exit_group
+fcntl    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+fstatfs    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+getdents64
+gettid
+getuid
+kill
+listen
+madvise
+mprotect
+open
+openat2    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+pipe2
+pread64
+prlimit64    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+readlink
+rseq
+rt_sigprocmask
+rt_sigreturn    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+sched_getaffinity
+set_robust_list
+set_tid_address
+statx    # runc:[2:INIT] (seccomp được áp TRƯỚC execve)
+umask
+uname
+
+# --- Biên an toàn: KHÔNG đo được trong workload nhưng là syscall vô hại, không cần quyền, ---
+# --- hay gặp ở nhánh hiếm của CPython/Twisted (sleep, poll, dup, xoay log, ghi file tải về). ---
+# Mỗi dòng ở đây = 1 thứ CHƯA chứng minh là cần. Theo dõi type=1326 để biết có thật cần không.
+restart_syscall   # kernel tự gọi khi syscall bị gián đoạn rồi chạy lại
+clock_nanosleep
+nanosleep
+sched_yield
+poll
+ppoll
+select
+pselect6
+dup
+dup2
+dup3
+getppid
+getgid
+geteuid
+getegid
+sigaltstack
+tgkill
+mremap
+ftruncate
+fsync
+fdatasync
+getpeername
+recvmsg
+sendmsg
+writev
+readv
+pwrite64
+mkdir
+rmdir
+fchmod
+utimensat
+wait4
+socketpair
+eventfd2
+clock_gettime
+gettimeofday

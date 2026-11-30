@@ -1,0 +1,60 @@
+# Cowrie honeypot trên AWS (thí nghiệm B: đã khóa, T2.2) + persona chống fingerprint.
+# Triển khai bằng: sudo bash deploy-cowrie.sh   (thư mục chạy thật trên VM: /opt/cowrie)
+#
+# Ánh xạ sang Kubernetes securityContext: xem notes/T2.2-cowrie-lockdown.md
+
+name: cowrie
+
+services:
+  cowrie:
+    # Pin theo digest (supply chain). Đổi digest = quyết định có chủ đích sau khi đọc changelog.
+    image: cowrie/cowrie@sha256:115ed9b682dce64a112d6185dcd64c94969599e5b63f13c3e85927a9b2f0292f
+    container_name: cowrie
+    hostname: ip-172-31-9-37          # trùng persona (không lộ hostname ngẫu nhiên kiểu 3f2a9c1b…)
+    restart: unless-stopped
+
+    ports:
+      - "22:2222"                     # Internet:22 -> Cowrie. Docker DNAT nên BỎ QUA UFW; lớp lọc là Security Group + DOCKER-USER.
+
+    env_file:
+      - ./persona/out/persona.env     # COWRIE_<SECTION>_<KEY> sinh từ host thật (build-persona.sh)
+
+    volumes:
+      - ./etc:/cowrie/cowrie-git/etc:ro                # cowrie.cfg + userdb.txt
+      - ./persona/out:/cowrie/persona:ro               # fs.pickle, ps.json, txtcmds/
+      - cowrie-var:/cowrie/cowrie-git/var              # log, tty, downloads, host key (cần giữ lại)
+
+    # --- Khóa container (T2.2) ---
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # T2.3: allowlist ~101 syscall (mặc định Docker cho ~308), ERRNO + FLAG_LOG. Sinh từ seccomp/allow.txt.
+      #   Đường dẫn do Docker CLIENT đọc lúc tạo container → dùng đường dẫn tuyệt đối.
+      - seccomp=/opt/cowrie/seccomp/cowrie.json
+      # T2.4: profile riêng /etc/apparmor.d/cowrie (thay docker-default). Phải được nạp TRƯỚC khi up.
+      - apparmor=cowrie
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.5
+    pids_limit: 200
+
+    networks: [cowrie-net]
+    # DNS công cộng: resolver của VPC (172.31.0.2) nằm trong dải private mà cowrie-egress.sh chặn.
+    dns: [1.1.1.1, 9.9.9.9]
+
+networks:
+  cowrie-net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-cowrie              # tên cố định để viết rule DOCKER-USER
+      com.docker.network.bridge.enable_icc: "false"
+    ipam:
+      config:
+        - subnet: 172.30.99.0/24                             # KHÔNG trùng VPC 172.31.0.0/16
+
+volumes:
+  cowrie-var:

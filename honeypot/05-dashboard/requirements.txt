@@ -1,0 +1,2 @@
+maxminddb==3.2.0 \
+    --hash=sha256:3a682bc105a6e23b2e423ed9eda71b58c797db1c864b1c5b8a6458d6ebcc497a
