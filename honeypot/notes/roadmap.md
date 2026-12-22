@@ -109,3 +109,7 @@ VM Azure bị lỗi, đã dựng lại trên **AWS EC2** (t3.small). Hardening T
 ## Dashboard công khai (2026-11-27)
 
 T5.1 ✅ "SSH Trap", dashboard public qua Cloudflare Tunnel, chạy trên chính VM, container riêng không có egress, đọc log read-only. Chi tiết: [T5.1-dashboard.md](T5.1-dashboard.md). Còn: chuyển sang named tunnel cùng tên miền.
+
+## 🏁 Khép dự án (2026-12-22)
+
+Thí nghiệm B kết thúc sau 27 ngày, VM AWS bị xóa. Báo cáo tổng kết: [../reports/2026-12-22-final-report.md](../reports/2026-12-22-final-report.md). Log đã lưu ở `reports/raw/2026-12-22-final/` (không commit). Chưa làm: T2.6+, thí nghiệm C (backend shell thật trong gVisor), giai đoạn 3–7.
